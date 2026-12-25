@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furry Fund Assistant — prototype (synthetic data)</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#fff8f0;color:#222}
+main{max-width:640px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid #e5d5c0;border-radius:12px;padding:16px;margin:12px 0}
+button{background:#9a3d00;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-size:16px;cursor:pointer}
+button.secondary{background:#fff;color:#9a3d00;border:2px solid #9a3d00}
+select,input{font-size:16px;padding:8px;border-radius:8px;border:1px solid #ccc;width:100%;box-sizing:border-box;margin:6px 0}
+.small{font-size:13px;color:#666}.story{line-height:1.6;white-space:pre-wrap}
+:focus-visible{outline:3px solid #005fcc;outline-offset:2px}
+</style></head><body><main>
+<h1>Furry Fund Assistant</h1>
+<p class="small">Prototype with <strong>synthetic data only</strong>. Stories are template-generated from the profile facts shown; no medical or rescue facts are invented. Template-generated text is labelled as such. English / Bahasa Malaysia templates.</p>
+
+<section class="card" aria-label="Choose a pet">
+<h2>1. Meet a shelter pet</h2>
+<label for="pet">Pet profile (synthetic)</label>
+<select id="pet"></select>
+<div id="profile" class="small"></div>
+<label for="lang">Language / Bahasa</label>
+<select id="lang"><option value="en">English</option><option value="bm">Bahasa Malaysia</option></select>
+<button id="gen">Generate story</button>
+<p id="story" class="story" aria-live="polite"></p>
+<p id="grounding" class="small"></p>
+</section>
+
+<section class="card" aria-label="Donor pet matching model">
+<h2>1b. Which pet fits you? (match model)</h2>
+<p class="small">A logistic-regression model scores each pet for your preferences.
+Trained on synthetic interaction data (generative rule and validation in the
+repository: holdout AUC 0.746, accuracy 0.763 vs 0.707 baseline, n=1,000).
+It validates the pipeline, not real donor behaviour; a pilot would retrain
+on real, consented shelter data.</p>
+<label for="prefType">Preferred type</label>
+<select id="prefType"><option value="cat">Cat</option><option value="dog">Dog</option></select>
+<label for="prefEnergy">Preferred energy</label>
+<select id="prefEnergy"><option value="calm">Calm</option><option value="active">Active</option></select>
+<label for="prefAge">Preferred age (months)</label>
+<input id="prefAge" type="number" min="1" max="120" value="18">
+<label for="prefBudget">Monthly budget (RM)</label>
+<input id="prefBudget" type="number" min="5" step="5" value="30">
+<button id="rank" class="secondary">Rank pets for me</button>
+<ol id="ranking" aria-live="polite"></ol>
+</section>
+
+<section class="card" aria-label="Add a pet profile">
+<h2>Shelter: add a pet profile</h2>
+<label for="newName">Name</label><input id="newName" type="text" maxlength="40">
+<label for="newType">Type</label>
+<select id="newType"><option value="cat">Cat</option><option value="dog">Dog</option></select>
+<label for="newAge">Age (months)</label><input id="newAge" type="number" min="1" max="240" value="12">
+<label for="newGender">Gender</label>
+<select id="newGender"><option value="">Not provided</option><option value="female">Female</option><option value="male">Male</option></select>
+<label for="newBreed">Breed (leave blank if unknown)</label><input id="newBreed" type="text" maxlength="40">
+<label for="newState">State (leave blank if unknown)</label><input id="newState" type="text" maxlength="40">
+<label for="newVaccinated">Vaccinated</label>
+<select id="newVaccinated"><option value="">Not provided</option><option value="yes">Yes</option><option value="no">No</option></select>
+<label for="newSterilized">Sterilised</label>
+<select id="newSterilized"><option value="">Not provided</option><option value="yes">Yes</option><option value="no">No</option></select>
+<label for="newEnergy">Energy</label>
+<select id="newEnergy"><option value="">Not provided</option><option value="calm">Calm</option><option value="active">Active</option></select>
+<label for="newCare">Monthly care cost RM (0 = not provided)</label><input id="newCare" type="number" min="0" step="5" value="0">
+<label for="newDesc">Description (leave blank if none)</label><input id="newDesc" type="text" maxlength="120">
+<button id="addPet" class="secondary">Add profile (this session only)</button>
+<p id="addOut" class="small"></p>
+</section>
+
+<section class="card" aria-label="Monthly giving">
+<h2>2. Start monthly giving</h2>
+<div id="chat" aria-live="polite"></div>
+<p id="step1">How often would you like to give?
+ <button class="secondary freq" data-f="monthly">Monthly</button>
+ <button class="secondary freq" data-f="once">One-time</button></p>
+<p id="step2" hidden><label for="amount">Amount (RM)</label>
+<input id="amount" type="number" min="5" step="5" value="30">
+<button id="toConfirm" class="secondary">Continue</button></p>
+<p id="step3" hidden><span id="confirmText"></span>
+<button id="pledge">Confirm pledge (demo, no payment)</button>
+<button id="back" class="secondary">Back</button></p>
+<p id="pledgeOut" class="small"></p>
+</section>
+
+<section class="card" aria-label="Impact update">
+<h2>3. Your impact update</h2>
+<button id="impact" class="secondary">Show this month's update</button>
+<p id="impactOut" class="story" aria-live="polite"></p>
+</section>
+
+<section class="card" aria-label="Running cost">
+<h2>Running cost (budget deployment)</h2>
+<p class="small" id="cost"></p>
+</section>
+</main>
+<script>
+const PETS=[
+ {name:"Milo",type:"cat",ageMonths:8,breed:"Domestic Shorthair",gender:"male",vaccinated:true,sterilized:true,health:"healthy",state:"Selangor",feeRM:0,energy:"active",careRM:40,desc:"playful and litter-trained",descBm:"aktif dan terlatih menggunakan kotak pasir",healthBm:"sihat"},
+ {name:"Aisha",type:"cat",ageMonths:24,breed:"Siamese mix",gender:"female",vaccinated:true,sterilized:false,health:"healthy",state:"Kuala Lumpur",feeRM:50,energy:"calm",careRM:25,desc:"calm, likes quiet homes",descBm:"tenang, suka rumah yang sunyi",healthBm:"sihat"},
+ {name:"Brownie",type:"dog",ageMonths:36,breed:"Mixed breed",gender:"male",vaccinated:true,sterilized:true,health:"healthy",state:"Penang",feeRM:100,energy:"calm",careRM:60,desc:"gentle on walks, good with children",descBm:"lembut semasa berjalan, mesra kanak-kanak",healthBm:"sihat"},
+ {name:"Kopi",type:"dog",ageMonths:5,breed:"Mixed breed",gender:"female",vaccinated:false,sterilized:false,health:"recovering, vet checks ongoing",state:"Johor",feeRM:0,energy:"active",careRM:40,desc:"shy at first, warms up quickly",descBm:"malu pada mulanya, cepat mesra",healthBm:"dalam pemulihan, pemeriksaan veterinar berterusan"}
+];
+const T={
+ en:{story:p=>`Meet ${p.name}, ${[8,11,18].includes(p.ageMonths)||(p.ageMonths>=80&&p.ageMonths<90)?"an":"a"} ${p.ageMonths}-month-old ${p.gender||"gender not provided"} ${p.breed||"breed not provided"} ${p.type} in ${p.state||"state not provided"}. ${p.desc?cap(p.desc)+". ":"Description not provided. "}Vaccinated: ${yn(p.vaccinated)}. Sterilised: ${yn(p.sterilized)}. Health note from the shelter: ${p.health||"not provided"}. Your monthly gift helps cover food${p.type==="cat"?", litter":""} and vet care while ${p.name} waits for a home. [Template-generated from the profile above; no LLM used]`,
+     impact:(n,a)=>`This month your RM${a} helped provide food and care for ${n} and other shelter pets. Thank you for staying with them. [Synthetic demo figures]`,
+     pledge:(a,n)=>`Demo pledge recorded: RM${a}/month for ${n}'s shelter. No payment was taken and no personal data was collected.`},
+ bm:{story:p=>`Kenali ${p.name}, ${p.type==="cat"?"kucing":"anjing"} ${p.breed||"baka tidak dinyatakan"} ${p.gender==="male"?"jantan":p.gender==="female"?"betina":"jantina tidak dinyatakan"} berumur ${p.ageMonths} bulan di ${p.state||"negeri tidak dinyatakan"}. ${p.descBm||p.desc?cap(p.descBm||p.desc)+". ":"Penerangan tidak dinyatakan. "}Vaksin: ${ynbm(p.vaccinated)}. Dimandulkan: ${ynbm(p.sterilized)}. Nota kesihatan daripada pihak perlindungan: ${p.healthBm||p.health||"tidak dinyatakan"}. Sumbangan bulanan anda membantu makanan dan rawatan veterinar sementara ${p.name} menunggu rumah baharu. [Dijana templat daripada profil di atas; tiada LLM digunakan]`,
+     impact:(n,a)=>`Bulan ini sumbangan RM${a} anda membantu makanan dan penjagaan untuk ${n} dan haiwan perlindungan lain. Terima kasih kerana terus bersama mereka. [Angka demo sintetik]`,
+     pledge:(a,n)=>`Demo janji direkodkan: RM${a}/bulan untuk perlindungan ${n}. Tiada bayaran diambil dan tiada data peribadi dikumpulkan.`}
+};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const yn=b=>b===null||b===undefined?"not provided":b?"yes":"not yet", ynbm=b=>b===null||b===undefined?"tidak dinyatakan":b?"sudah":"belum";
+const $=id=>document.getElementById(id);
+PETS.forEach((p,i)=>{const o=document.createElement("option");o.value=i;o.textContent=`${p.name} (${p.type}, ${p.state})`;$("pet").appendChild(o);});
+function pet(){return PETS[+$("pet").value];}
+function showProfile(){const p=pet();$("profile").textContent=
+ `Age ${p.ageMonths} months · ${p.breed||"breed not provided"} · vaccinated ${yn(p.vaccinated)} · sterilised ${yn(p.sterilized)} · health: ${p.health||"not provided"} · adoption fee ${p.feeRM===null?"not provided":"RM"+p.feeRM}`;}
+$("pet").addEventListener("change",showProfile);showProfile();
+function generate(){
+ const p=pet(),lang=$("lang").value,s=T[lang].story(p);
+ // grounding check: every fact token in the story must come from the profile
+ const facts=[p.name,String(p.ageMonths),p.breed,p.state].filter(f=>f);
+ const missing=facts.filter(f=>!s.includes(f));
+ $("story").textContent=s;
+ $("grounding").textContent=missing.length?`Token check FAILED, missing: ${missing.join(", ")}`
+   :"Token check passed: provided name/age/breed/state strings appear in the text; missing fields show as not provided. That no other facts are added is guaranteed by the fixed template structure, not by this check.";
+ return s;
+}
+$("gen").addEventListener("click",generate);
+let freq="monthly";
+function showStep(n){[1,2,3].forEach(i=>$("step"+i).hidden=i!==n);}
+document.querySelectorAll(".freq").forEach(b=>b.addEventListener("click",()=>{freq=b.dataset.f;showStep(2);}));
+$("toConfirm").addEventListener("click",()=>{
+ const a=Math.max(5,+$("amount").value||30);
+ $("confirmText").textContent=`You chose ${freq} giving of RM${a} for ${pet().name}'s shelter. `;
+ showStep(3);
+});
+$("back").addEventListener("click",()=>showStep(2));
+$("pledge").addEventListener("click",()=>{
+ const a=Math.max(5,+$("amount").value||30),lang=$("lang").value;
+ $("pledgeOut").textContent=T[lang].pledge(a,pet().name)+(freq==="once"?" (one-time)":"");
+});
+$("impact").addEventListener("click",()=>{
+ const a=Math.max(5,+$("amount").value||30),lang=$("lang").value;
+ $("impactOut").textContent=T[lang].impact(pet().name,a);
+});
+$("cost").textContent="This demo is a single static page (no server, no database, no paid API). "+
+ "Story generation is template-based on-device, so marginal cost per story is $0. "+
+ "Hosting on a free static tier = $0/month. Paid-equivalent egress at $0.15/GB is modelled in COST.md "+
+ "(per-1,000-users and monthly scenarios, with 10x/100x sensitivity).";
+
+// Match model: logistic regression weights from train_match_model.py
+// (synthetic training data, seed 42; see match_model.json).
+const MODEL={intercept:-2.1855,weights:[1.568,1.0299,1.1678,0.9694,0.4295,0.2243]};
+function matchScore(p,pref){
+ const ageFit=Math.max(0,Math.min(1,1-Math.abs((pref.age||18)-p.ageMonths)/48));
+ const budgetFit=p.careRM===null?0.5:(p.careRM<=pref.budget?1:pref.budget/p.careRM); // unknown care cost: neutral 0.5, disclosed
+ const x=[pref.type===p.type?1:0,p.energy===null?0.5:(pref.energy===p.energy?1:0),ageFit,budgetFit,
+          p.vaccinated===null?0.5:(p.vaccinated?1:0),p.sterilized===null?0.5:(p.sterilized?1:0)]; // unknown energy/vaccinated/sterilized: neutral 0.5
+ const z=MODEL.intercept+x.reduce((a,xi,i)=>a+xi*MODEL.weights[i],0);
+ return 1/(1+Math.exp(-z));
+}
+function rankPets(){
+ const pref={type:$("prefType").value,energy:$("prefEnergy").value,
+             budget:Math.max(5,+$("prefBudget").value||30),age:Math.max(1,+$("prefAge").value||18)};
+ const scored=PETS.map(p=>({p,score:matchScore(p,pref)})).sort((a,b)=>b.score-a.score);
+ const list=$("ranking");list.textContent="";
+ scored.forEach(({p,score})=>{const li=document.createElement("li");
+  li.textContent=`${p.name} (${p.type}, ${p.energy||"energy not provided"}, care ${p.careRM===null?"not provided":"RM"+p.careRM+"/mo"}) — match ${(score*100).toFixed(0)}%`;
+  list.appendChild(li);});
+ return scored;
+}
+$("rank").addEventListener("click",rankPets);
+rankPets();
+
+$("addPet").addEventListener("click",()=>{
+ const name=($("newName").value||"").trim().slice(0,40);
+ if(!name){$("addOut").textContent="Please enter a name.";return;}
+ const tri=v=>v==="yes"?true:v==="no"?false:null;
+ const np={name,type:$("newType").value,ageMonths:Math.max(1,+$("newAge").value||12),
+  breed:($("newBreed").value||"").trim()||null,
+  gender:$("newGender").value||null,
+  vaccinated:tri($("newVaccinated").value),sterilized:tri($("newSterilized").value),
+  health:null,healthBm:null,
+  state:($("newState").value||"").trim()||null,feeRM:null,
+  energy:$("newEnergy").value||null,
+  careRM:+$("newCare").value>0?+$("newCare").value:null,
+  desc:($("newDesc").value||"").trim()||null,descBm:null};
+ PETS.push(np);
+ const o=document.createElement("option");o.value=PETS.length-1;
+ o.textContent=`${np.name} (${np.type}, ${np.state||"state not provided"})`;$("pet").appendChild(o);
+ $("pet").value=String(PETS.length-1);showProfile();generate();rankPets();
+ $("addOut").textContent=`Added ${np.name}. Session only; nothing was uploaded or stored.`;
+});
+generate();
+</script></body></html>

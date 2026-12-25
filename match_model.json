@@ -1,0 +1,22 @@
+{
+ "intercept": -2.1855,
+ "weights": [
+  1.568,
+  1.0299,
+  1.1678,
+  0.9694,
+  0.4295,
+  0.2243
+ ],
+ "metrics": {
+  "n_train": 3000,
+  "n_test": 1000,
+  "positive_rate": 0.698,
+  "holdout_auc": 0.7456,
+  "holdout_accuracy": 0.763,
+  "holdout_logloss": 0.5228,
+  "baseline_accuracy": 0.707
+ },
+ "training_data": "synthetic, generative rule in train_match_model.py",
+ "seed": 42
+}
