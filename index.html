@@ -41,7 +41,7 @@ on real, consented shelter data.</p>
 <label for="prefAge">Preferred age (months)</label>
 <input id="prefAge" type="number" min="1" max="120" value="18">
 <label for="prefBudget">Monthly budget (RM)</label>
-<input id="prefBudget" type="number" min="5" step="5" value="30">
+<input id="prefBudget" type="number" min="5" step="5" value="50">
 <button id="rank" class="secondary">Rank pets for me</button>
 <ol id="ranking" aria-live="polite"></ol>
 </section>
@@ -163,7 +163,7 @@ function matchScore(p,pref){
 }
 function rankPets(){
  const pref={type:$("prefType").value,energy:$("prefEnergy").value,
-             budget:Math.max(5,+$("prefBudget").value||30),age:Math.max(1,+$("prefAge").value||18)};
+             budget:Math.max(5,+$("prefBudget").value||50),age:Math.max(1,+$("prefAge").value||18)};
  const scored=PETS.map(p=>({p,score:matchScore(p,pref)})).sort((a,b)=>b.score-a.score);
  const list=$("ranking");list.textContent="";
  scored.forEach(({p,score})=>{const li=document.createElement("li");
